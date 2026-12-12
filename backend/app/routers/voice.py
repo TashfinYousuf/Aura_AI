@@ -50,11 +50,10 @@ manager = ConnectionManager()
 
 @router.websocket("/ws/live-chat/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str, token: Optional[str] = None):
-    if token:
-        verified_uid = verify_ws_token(token)
-        if verified_uid and verified_uid != user_id:
-            await websocket.close(code=1008)
-            return
+    verified_uid = verify_ws_token(token)
+    if not verified_uid or verified_uid != user_id:
+        await websocket.close(code=1008)
+        return
 
     await manager.connect(websocket, user_id)
     groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
