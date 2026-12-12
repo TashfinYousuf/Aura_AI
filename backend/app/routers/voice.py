@@ -1,3 +1,4 @@
+from typing import Optional
 # FILE: backend/app/routers/voice.py
 
 import os
