@@ -56,3 +56,10 @@ def verify_ws_token(token: Optional[str]) -> Optional[str]:
         return _verify_supabase_access_token(token)
     except (httpx.HTTPError, ValueError, RuntimeError):
         return None
+
+
+def require_path_owner(user_id: str, current_user_id: str = Security(get_current_user_id)) -> str:
+    """Reject attempts to address another account's user-scoped resource."""
+    if user_id != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User scope mismatch.")
+    return current_user_id
