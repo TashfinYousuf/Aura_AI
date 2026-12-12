@@ -184,7 +184,7 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
     const connectWS = async () => {
       const session = await getSession();
       if (!session?.access_token) return;
-      const socket = new WebSocket(`${WS_BASE}/api/voice/ws/live-chat/${currentUser.id}?token=${encodeURIComponent(session.access_token)}`);
+      const socket = new WebSocket(`${WS_BASE}/api/voice/ws/live-chat/${currentUser.id}`, ["bearer", session.access_token]);
       ws.current = socket;
 
       socket.onmessage = (event) => {
