@@ -7,18 +7,20 @@ import {
   RadarChart, PolarGrid, PolarAngleAxis, Radar 
 } from "recharts";
 import { Loader2, BrainCircuit, Activity, HeartPulse } from "lucide-react";
-import { User } from "firebase/auth";
+import { AuraUser, getSession } from "./lib/supabase-auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
-export default function MoodDashboard({ currentUser }: { currentUser: User }) {
+export default function MoodDashboard({ currentUser }: { currentUser: AuraUser }) {
   const [data, setData] = useState<any>({ timeline: [], radar: [] });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const res = await axios.get(`${API_URL}/api/analytics/mood/${currentUser.uid}`);
+        const session = await getSession();
+        if (!session?.access_token) return;
+        const res = await axios.get(`${API_URL}/api/analytics/mood/${currentUser.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         // API যদি ভুল ডেটা দেয়, সেটা যেন স্টেটে না বসে তাই এই চেকটি করা হলো
         if (res.data && res.data.timeline) {
           setData(res.data);
@@ -30,7 +32,7 @@ export default function MoodDashboard({ currentUser }: { currentUser: User }) {
       }
     };
     fetchAnalytics();
-  }, []);
+  }, [currentUser.id]);
 
   if (isLoading) {
     return (
