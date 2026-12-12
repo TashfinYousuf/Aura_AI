@@ -6,6 +6,7 @@ from app.database.models import EmotionLog
 from app.database.models import SemanticMemory
 from app.database.models import Goal, SubTask
 from app.services.dream_service import process_nightly_dreams
+from app.core.security import get_current_user_id
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
@@ -13,7 +14,8 @@ router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 # 📊 MOOD & GRAPH ENGINE (WITH HEAVY DEBUGGER)
 # ================================================
 @router.get("/mood/{user_id}")
-async def get_mood_analytics(user_id: str, db: Session = Depends(get_db)):
+async def get_mood_analytics(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         print(f"\n🛠️ [DEBUG ANALYTICS] Fetching mood for user: {user_id}")
         logs = db.query(EmotionLog).filter(EmotionLog.user_id == user_id).order_by(EmotionLog.timestamp.desc()).limit(10).all()
@@ -79,7 +81,8 @@ async def get_mood_analytics(user_id: str, db: Session = Depends(get_db)):
 # 💖 RELATIONSHIP LEVEL ENGINE
 # ====================================
 @router.get("/relationship/{user_id}")
-async def get_relationship_status(user_id: str, db: Session = Depends(get_db)):
+async def get_relationship_status(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         msg_count = db.query(SemanticMemory).filter(
             SemanticMemory.user_id == user_id,
@@ -115,7 +118,8 @@ async def get_relationship_status(user_id: str, db: Session = Depends(get_db)):
 # 🎯 GOALS ENGINE
 # ========================
 @router.get("/goals/{user_id}")
-async def get_user_goals(user_id: str, db: Session = Depends(get_db)):
+async def get_user_goals(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         goals = db.query(Goal).filter(Goal.user_id == user_id).order_by(Goal.created_at.desc()).all()
         
@@ -143,7 +147,8 @@ async def get_user_goals(user_id: str, db: Session = Depends(get_db)):
 # 💤 DREAM TRIGGER ENGINE
 # ================================
 @router.post("/trigger-dream/{user_id}")
-async def trigger_dream(user_id: str, db: Session = Depends(get_db)):
+async def trigger_dream(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     result = process_nightly_dreams(db, user_id)
     if result["status"] == "error":
         raise HTTPException(status_code=500, detail=result["detail"])
