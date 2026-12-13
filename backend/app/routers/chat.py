@@ -304,7 +304,7 @@ async def get_chat_history(user_id: str, current_user_id: str = Depends(get_curr
         memories = db.query(SemanticMemory).filter(
             SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
-        ).order_by(SemanticMemory.created_at.desc()).limit(100).all()
+        ).order_by(SemanticMemory.created_at.asc()).all()
         
         history = []
         for mem in reversed(memories):
