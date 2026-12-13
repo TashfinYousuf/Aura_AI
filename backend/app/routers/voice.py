@@ -32,7 +32,10 @@ class ConnectionManager:
         print(f"✅ User {user_id} connected to WebSocket.")
 
     def disconnect(self, websocket: WebSocket, user_id: str):
-        if user_id in self.active_connections:
+        # React Strict Mode / reconnect races can leave an older socket cleaning
+        # up after a newer socket has already replaced it. Only remove the exact
+        # socket that is currently registered for this user.
+        if self.active_connections.get(user_id) is websocket:
             del self.active_connections[user_id]
             print(f"❌ User {user_id} disconnected.")
 
