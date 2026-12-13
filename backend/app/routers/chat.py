@@ -349,12 +349,12 @@ async def get_chat_history(user_id: str, current_user_id: str = Depends(get_curr
                 # Compatibility for pre-JSON memory rows that stored both sides
                 # of a turn in one "User: ... | AI: ..." string.
                 image_url = None
-                img_match = re.search(r'\\[IMAGE=(https?://[^\\]]+)\\]', content_str)
+                img_match = re.search(r'\[IMAGE=(https?://[^\]]+)\]', content_str)
                 if img_match:
                     image_url = img_match.group(1).strip()
                     content_str = content_str.replace(img_match.group(0), "").strip()
 
-                pair_match = re.match(r"^User:\\s*(.*?)\\s*\\|\\s*AI:\\s*(.*)$", content_str, re.DOTALL)
+                pair_match = re.match(r"^User:\s*(.*?)\s*\|\s*AI:\s*(.*)$", content_str, re.DOTALL)
                 if pair_match:
                     history.append({
                         "id": f"{mem.id}-user", "role": "user",
