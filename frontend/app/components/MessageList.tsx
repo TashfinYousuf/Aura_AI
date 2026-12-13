@@ -366,48 +366,48 @@ export const MessageList: React.FC<MessageListProps> = ({
                 </div>
               )}
 
-              {/* Voice Note Player */}
-              {msg.isVoiceNote ? (
+              {/* Voice/audio player is additive: never hide the message text or photo. */}
+              {msg.isVoiceNote && (msg.userAudioUrl || msg.audioBase64) && (
                 <div className={`flex items-center gap-3 p-2 rounded-xl ${
                   isUser ? "bg-indigo-500/30 border-indigo-400/30" : "bg-gray-900/50 border-gray-700"
                 } border`}>
                   <button
                     onClick={() => {
                       const audio = new Audio(msg.userAudioUrl || (msg.audioBase64 ? `data:audio/mp3;base64,${msg.audioBase64}` : ""));
-                      audio.play();
+                      void audio.play().catch((error) => console.warn("Audio playback failed:", error));
                     }}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition shadow-md ${
                       isUser ? "bg-white text-indigo-600 hover:bg-gray-100" : "bg-indigo-500 text-white hover:bg-indigo-400"
                     }`}
+                    aria-label="Play voice message"
                   >
                     ▶️
                   </button>
-                  <div className="flex-1 h-1.5 bg-gray-950/30 rounded-full overflow-hidden w-24">
+                  <div className="flex-1 h-1.5 bg-gray-950/30 rounded-full overflow-hidden min-w-16">
                     <div className="w-full h-full bg-current opacity-50"></div>
                   </div>
                   <span className="text-xs font-medium opacity-70">Voice</span>
                 </div>
-              ) : (
-                <div>
-                  {msg.content && (
-                    <span className={`whitespace-pre-wrap leading-relaxed text-sm select-text ${
-                      msg.imageUrl ? "mt-1.5 block text-gray-200 font-normal" : ""
-                    }`}>
-                      {highlightMatches(msg.content, searchQuery)}
-                    </span>
-                  )}
+              )}
 
-                  {/* Audio Synthesizer Player for Aura Voice */}
-                  {msg.role !== "user" && msg.audioBase64 && (
-                    <div className="mt-2">
-                      <audio
-                        controls
-                        controlsList="nodownload noplaybackrate"
-                        className="h-8 w-48 opacity-80 drop-shadow-md rounded-md"
-                        src={`data:audio/mp3;base64,${msg.audioBase64}`}
-                      />
-                    </div>
-                  )}
+              {/* Keep text visible even when a legacy record also has audio metadata. */}
+              {msg.content && (
+                <span className={`whitespace-pre-wrap leading-relaxed text-sm select-text ${
+                  msg.imageUrl ? "mt-1.5 block text-gray-200 font-normal" : ""
+                }`}>
+                  {highlightMatches(msg.content, searchQuery)}
+                </span>
+              )}
+
+              {/* Synthesized Aura speech is rendered separately from voice-note controls. */}
+              {!msg.isVoiceNote && msg.role !== "user" && msg.audioBase64 && (
+                <div className="mt-2">
+                  <audio
+                    controls
+                    controlsList="nodownload noplaybackrate"
+                    className="h-8 w-48 max-w-full opacity-80 drop-shadow-md rounded-md"
+                    src={`data:audio/mp3;base64,${msg.audioBase64}`}
+                  />
                 </div>
               )}
 
