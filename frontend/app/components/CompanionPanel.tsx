@@ -105,7 +105,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
       <div className="flex items-center gap-3 shrink-0">
         <div className="relative shrink-0">
           <img
-            src={`${process.env.NEXT_PUBLIC_API_URL || "https://ai-companion-51oh.onrender.com"}/static/references/aura_master_identity.png`}
+            src={`${process.env.NEXT_PUBLIC_API_URL || "https://ai-companion-51oh.onrender.com"}/api/aura/avatar`}
             alt="Aura"
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-purple-500/40 shadow-sm"
             onError={(e) => {
