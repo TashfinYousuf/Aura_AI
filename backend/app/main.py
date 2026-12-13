@@ -13,6 +13,7 @@ load_dotenv()
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.database.session import SessionLocal, engine, Base
@@ -82,6 +83,16 @@ from pathlib import Path
 static_path = Path(__file__).resolve().parent / "static"
 static_path.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+
+@app.get("/api/aura/avatar")
+async def get_aura_avatar():
+    # This legacy asset contains JPEG bytes despite its historical .png name.
+    avatar_path = static_path / "references" / "aura_master_identity.png"
+    if not avatar_path.is_file():
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Aura avatar asset not found.")
+    return FileResponse(str(avatar_path), media_type="image/jpeg", filename="aura.jpg")
+
 
 @app.get("/")
 @app.get("/health")
