@@ -113,9 +113,32 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
     }
   }, []);
 
+  // Scroll only when the user is already near the bottom or a new outgoing
+  // message is appended. History hydration must not pull the viewport around.
+  const historyHydratedRef = useRef(false);
+  const previousMessageCountRef = useRef(0);
   useEffect(() => {
-    if (!isSearching) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length === 0) return;
+    const previousCount = previousMessageCountRef.current;
+    previousMessageCountRef.current = messages.length;
+
+    if (!historyHydratedRef.current) {
+      historyHydratedRef.current = true;
+      requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ block: "end" }));
+      return;
+    }
+
+    const container = messagesEndRef.current?.parentElement;
+    if (!container || isSearching) return;
+    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+    const addedMessages = messages.length > previousCount;
+    const latestMessage = messages[messages.length - 1];
+    const isOutgoing = latestMessage?.role === "user";
+    if ((addedMessages && isOutgoing) || distanceFromBottom < 180 || streamingText) {
+      requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({
+        behavior: addedMessages ? "smooth" : "auto",
+        block: "end"
+      }));
     }
   }, [messages, streamingText, isSearching]);
 
@@ -124,10 +147,16 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
     if (!currentUser?.id) return;
     try {
       const res = await axios.get(`${API_BASE}/api/chat/history/${currentUser.id}?t=${Date.now()}`, { headers: await authHeaders() });
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        setMessages(res.data);
-      } else if (res.data?.status === "success" && res.data?.history?.length > 0) {
-        setMessages(res.data.history);
+      const history = Array.isArray(res.data) ? res.data : res.data?.history;
+      if (res.data?.status === "success" && Array.isArray(history)) {
+        // Backend returns oldest -> newest. Normalize without reversing.
+        const normalized = history.map((item: any, index: number) => ({
+          ...item,
+          id: String(item.id || `history-${index}`),
+          role: item.role === "assistant" || item.role === "bot" ? "ai" : item.role,
+          content: typeof item.content === "string" ? item.content : "",
+        })).filter((item: Message) => item.content || item.imageUrl || item.videoUrl || item.audioBase64);
+        setMessages(normalized.length ? normalized : []);
       }
     } catch (err) {
       console.warn("Could not load chat history:", err);
