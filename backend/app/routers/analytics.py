@@ -6,7 +6,7 @@ from app.database.models import EmotionLog
 from app.database.models import SemanticMemory
 from app.database.models import Goal, SubTask
 from app.services.dream_service import process_nightly_dreams
-from app.core.security import get_current_user_id
+from app.core.security import get_current_user_id, get_data_user_ids
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
@@ -18,7 +18,7 @@ async def get_mood_analytics(user_id: str, current_user_id: str = Depends(get_cu
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         print(f"\n🛠️ [DEBUG ANALYTICS] Fetching mood for user: {user_id}")
-        logs = db.query(EmotionLog).filter(EmotionLog.user_id == user_id).order_by(EmotionLog.timestamp.desc()).limit(10).all()
+        logs = db.query(EmotionLog).filter(EmotionLog.user_id.in_(get_data_user_ids(user_id))).order_by(EmotionLog.timestamp.desc()).limit(10).all()
         print(f"🛠️ [DEBUG ANALYTICS] Total logs fetched: {len(logs)}")
         
         if not logs:
@@ -36,7 +36,7 @@ async def get_mood_analytics(user_id: str, current_user_id: str = Depends(get_cu
             })
 
         # --- DEBUGGING RADAR CALCULATION ---
-        needs_counts = db.query(EmotionLog.detected_need, func.count(EmotionLog.id)).filter(EmotionLog.user_id == user_id).group_by(EmotionLog.detected_need).all()
+        needs_counts = db.query(EmotionLog.detected_need, func.count(EmotionLog.id)).filter(EmotionLog.user_id.in_(get_data_user_ids(user_id))).group_by(EmotionLog.detected_need).all()
         print(f"🛠️ [DEBUG ANALYTICS] 1. Raw needs_counts from DB: {needs_counts}")
         
         needs_map = {}
@@ -85,7 +85,7 @@ async def get_relationship_status(user_id: str, current_user_id: str = Depends(g
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         msg_count = db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).count()
         
@@ -121,7 +121,7 @@ async def get_relationship_status(user_id: str, current_user_id: str = Depends(g
 async def get_user_goals(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
-        goals = db.query(Goal).filter(Goal.user_id == user_id).order_by(Goal.created_at.desc()).all()
+        goals = db.query(Goal).filter(Goal.user_id.in_(get_data_user_ids(user_id))).order_by(Goal.created_at.desc()).all()
         
         response_data = []
         for goal in goals:
