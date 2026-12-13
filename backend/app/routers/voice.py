@@ -48,7 +48,7 @@ class ConnectionManager:
                 print(f"⚠️ [MANAGER SEND ERROR]: {e}")
 
 from typing import Optional
-from app.core.security import verify_ws_token, get_primary_data_user_id
+from app.core.security import verify_ws_token, get_primary_data_user_id, get_primary_data_user_id
 
 manager = ConnectionManager()
 
@@ -64,6 +64,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str, token: Optional
 
     # Auth remains bound to the Supabase UID; legacy data remains under the
     # verified Firebase UID until a dedicated migration is completed.
+    user_id = get_primary_data_user_id(user_id)
+    # Keep the transport authenticated as the Supabase UID, but retain the
+    # verified pre-migration Firebase UID for existing chat/memory rows.
     user_id = get_primary_data_user_id(user_id)
     await manager.connect(websocket, user_id, subprotocol="bearer" if "bearer" in offered_protocols else None)
     groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
@@ -420,5 +423,15 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str, token: Optional
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)
     except Exception as e:
-        print(f"⚠️ [WS ERROR]: {e}")
+        # Keep the browser out of a permanent typing state when the cognitive
+        # pipeline or a downstream provider fails.
+        print(f"⚠️ [WS ERROR] user={user_id}: {type(e).__name__}: {e}")
+        try:
+            await websocket.send_text(json.dumps({
+                "type": "error",
+                "code": "MESSAGE_PROCESSING_FAILED",
+                "message": "Aura could not complete that reply. Please try again."
+            }))
+        except Exception:
+            pass
         manager.disconnect(websocket, user_id)
