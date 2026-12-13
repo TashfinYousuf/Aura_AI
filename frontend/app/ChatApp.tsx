@@ -2,8 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import axios from "axios";
-import { signOut, User } from "firebase/auth";
-import { auth } from "./firebase";
+import { getSession, signOut, AuraUser } from "./lib/supabase-auth";
 import MoodDashboard from "./MoodDashboard";
 import GoalTracker from "./GoalTracker";
 import { MessageList, Message } from "./components/MessageList";
@@ -16,6 +15,13 @@ import {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || (typeof window !== "undefined" ? `http://${window.location.hostname}:8000` : "http://127.0.0.1:8000");
 const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || (typeof window !== "undefined" ? `ws://${window.location.hostname}:8000` : "ws://127.0.0.1:8000");
+
+
+async function authHeaders() {
+  const session = await getSession();
+  if (!session?.access_token) throw new Error("Your session expired. Please sign in again.");
+  return { Authorization: `Bearer ${session.access_token}` };
+}
 
 export type ChatThemeKey = "midnight" | "telegram" | "rose" | "emerald" | "cyberpunk" | "custom";
 
@@ -36,7 +42,7 @@ export const THEME_PRESETS: ThemeConfig[] = [
   { key: "custom", name: "Custom Wallpaper", bgClass: "bg-gray-950", accent: "#8b5cf6", previewColor: "#312e81" }
 ];
 
-export default function ChatApp({ currentUser }: { currentUser: User }) {
+export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
   const [messages, setMessages] = useState<Message[]>([
     { id: "init-msg", role: "ai", content: "হেই... আমি আছি। দিনটা কেমন কাটলো তোমার?" },
   ]);
@@ -114,9 +120,9 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
 
   // Load Previous Chat History
   const loadChatHistory = useCallback(async () => {
-    if (!currentUser?.uid) return;
+    if (!currentUser?.id) return;
     try {
-      const res = await axios.get(`${API_BASE}/api/chat/history/${currentUser.uid}?t=${Date.now()}`);
+      const res = await axios.get(`${API_BASE}/api/chat/history/${currentUser.id}?t=${Date.now()}`, { headers: await authHeaders() });
       if (Array.isArray(res.data) && res.data.length > 0) {
         setMessages(res.data);
       } else if (res.data?.status === "success" && res.data?.history?.length > 0) {
@@ -125,14 +131,14 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
     } catch (err) {
       console.warn("Could not load chat history:", err);
     }
-  }, [currentUser?.uid]);
+  }, [currentUser?.id]);
 
   // Dedicated Complete Media Gallery Loader
   const fetchMediaGallery = useCallback(async () => {
-    if (!currentUser?.uid) return;
+    if (!currentUser?.id) return;
     setIsLoadingGallery(true);
     try {
-      const res = await axios.get(`${API_BASE}/api/chat/media/${currentUser.uid}?t=${Date.now()}`);
+      const res = await axios.get(`${API_BASE}/api/chat/media/${currentUser.id}?t=${Date.now()}`, { headers: await authHeaders() });
       if (res.data?.status === "success" && Array.isArray(res.data?.media)) {
         setGalleryItems(res.data.media);
       }
@@ -141,7 +147,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
     } finally {
       setIsLoadingGallery(false);
     }
-  }, [currentUser?.uid]);
+  }, [currentUser?.id]);
 
   useEffect(() => {
     if (showMediaGallery) {
@@ -151,10 +157,10 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
 
   // Relationship Progression Analytics
   useEffect(() => {
-    if (!currentUser?.uid || messages.length <= 1) return;
+    if (!currentUser?.id || messages.length <= 1) return;
     const fetchRel = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/analytics/relationship/${currentUser.uid}`);
+        const res = await axios.get(`${API_BASE}/api/analytics/relationship/${currentUser.id}`, { headers: await authHeaders() });
         if (res.data) {
           setRelationship({
             level: res.data.current_level,
@@ -167,16 +173,18 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
       }
     };
     fetchRel();
-  }, [messages.length, currentUser?.uid]);
+  }, [messages.length, currentUser?.id]);
 
   // Master WebSocket Stream Lifecycle
   useEffect(() => {
-    if (!currentUser?.uid) return;
+    if (!currentUser?.id) return;
 
     loadChatHistory();
 
-    const connectWS = () => {
-      const socket = new WebSocket(`${WS_BASE}/api/voice/ws/live-chat/${currentUser.uid}`);
+    const connectWS = async () => {
+      const session = await getSession();
+      if (!session?.access_token) return;
+      const socket = new WebSocket(`${WS_BASE}/api/voice/ws/live-chat/${currentUser.id}`, ["bearer", session.access_token]);
       ws.current = socket;
 
       socket.onmessage = (event) => {
@@ -270,7 +278,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
         ws.current.close();
       }
     };
-  }, [currentUser?.uid, loadChatHistory]);
+  }, [currentUser?.id, loadChatHistory]);
 
   const convertToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -407,7 +415,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
 
   const handleClearHistory = async () => {
     try {
-      await axios.delete(`${API_BASE}/api/chat/history/${currentUser.uid}`);
+      await axios.delete(`${API_BASE}/api/chat/history/${currentUser.id}`, { headers: await authHeaders() });
       setMessages([]);
       setPinnedMessageId(null);
       localStorage.removeItem("aura_pinned_msg_id");
@@ -463,7 +471,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
         ws.current.send(JSON.stringify({ type: "unsend", message_id: msgId }));
       }
       try {
-        await axios.delete(`${API_BASE}/api/chat/message/${currentUser.uid}/${msgId}`);
+        await axios.delete(`${API_BASE}/api/chat/message/${currentUser.id}/${msgId}`, { headers: await authHeaders() });
       } catch (err) {
         console.warn("Unsend REST sync notice:", err);
       }
@@ -507,7 +515,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
     let exportText = `==================================================\n`;
     exportText += `AURA AI — CONVERSATION EXPORT\n`;
     exportText += `Export Timestamp: ${new Date().toLocaleString()}\n`;
-    exportText += `Participant: ${currentUser.email || currentUser.uid}\n`;
+    exportText += `Participant: ${currentUser.email || currentUser.id}\n`;
     exportText += `Total Messages: ${messages.length}\n`;
     exportText += `==================================================\n\n`;
 
@@ -594,7 +602,7 @@ export default function ChatApp({ currentUser }: { currentUser: User }) {
         showDashboard={showDashboard}
         setShowDashboard={setShowDashboard}
         onClearChat={() => setShowClearConfirm(true)}
-        onSignOut={() => signOut(auth)}
+        onSignOut={() => signOut()}
         onOpenSearch={() => {
           setIsSearching(true);
           setSearchQuery("");

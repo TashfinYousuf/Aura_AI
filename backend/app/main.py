@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app.database.session import SessionLocal, engine, Base
 from app.database.models import SemanticMemory
 from app.routers import analytics, chat, voice
+from app.core.security import get_current_user_id
 from app.services.proactive_worker import start_proactive_background_loop
 from run_telegram import run_bot_polling
 
@@ -113,7 +114,10 @@ class SaveMessage(BaseModel):
     image_url: Optional[str] = None
 
 @app.post("/api/chat/save")
-def save_chat_message(msg: SaveMessage):
+def save_chat_message(msg: SaveMessage, current_user_id: str = Depends(get_current_user_id)):
+    if msg.user_id != current_user_id:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="User scope mismatch.")
     with SessionLocal() as db:
         payload = {
             "id": f"msg_{datetime.now(timezone.utc).timestamp()}",
@@ -127,7 +131,10 @@ def save_chat_message(msg: SaveMessage):
     return {"status": "saved"}
 
 @app.get("/api/chat/history/{user_id}")
-def get_permanent_history(user_id: str):
+def get_permanent_history(user_id: str, current_user_id: str = Depends(get_current_user_id)):
+    if user_id != current_user_id:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="User scope mismatch.")
     with SessionLocal() as db:
         memories = db.query(SemanticMemory).filter(
             SemanticMemory.user_id == user_id,
@@ -154,7 +161,10 @@ def get_permanent_history(user_id: str):
         return history
 
 @app.delete("/api/chat/history/{user_id}")
-def clear_chat_history(user_id: str):
+def clear_chat_history(user_id: str, current_user_id: str = Depends(get_current_user_id)):
+    if user_id != current_user_id:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="User scope mismatch.")
     with SessionLocal() as db:
         db.query(SemanticMemory).filter(
             SemanticMemory.user_id == user_id,

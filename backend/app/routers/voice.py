@@ -1,3 +1,4 @@
+from typing import Optional
 # FILE: backend/app/routers/voice.py
 
 import os
@@ -25,8 +26,8 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: dict = {}
 
-    async def connect(self, websocket: WebSocket, user_id: str):
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, user_id: str, subprotocol: Optional[str] = None):
+        await websocket.accept(subprotocol=subprotocol)
         self.active_connections[user_id] = websocket
         print(f"✅ User {user_id} connected to WebSocket.")
 
@@ -50,13 +51,15 @@ manager = ConnectionManager()
 
 @router.websocket("/ws/live-chat/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str, token: Optional[str] = None):
-    if token:
-        verified_uid = verify_ws_token(token)
-        if verified_uid and verified_uid != user_id:
-            await websocket.close(code=1008)
-            return
+    offered_protocols = [part.strip() for part in websocket.headers.get("sec-websocket-protocol", "").split(",") if part.strip()]
+    if not token and len(offered_protocols) >= 2 and offered_protocols[0] == "bearer":
+        token = offered_protocols[1]
+    verified_uid = verify_ws_token(token)
+    if not verified_uid or verified_uid != user_id:
+        await websocket.close(code=1008)
+        return
 
-    await manager.connect(websocket, user_id)
+    await manager.connect(websocket, user_id, subprotocol="bearer" if "bearer" in offered_protocols else None)
     groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
     try:

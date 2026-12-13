@@ -3,21 +3,23 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Target, CheckCircle2, Circle, Loader2, Rocket } from "lucide-react";
-import { User } from "firebase/auth";
+import { AuraUser, getSession } from "./lib/supabase-auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 type Task = { id: number; title: string; is_completed: boolean };
 type GoalType = { id: number; title: string; description: string; progress: number; tasks: Task[] };
 
-export default function GoalTracker({ currentUser }: { currentUser: User }) {
+export default function GoalTracker({ currentUser }: { currentUser: AuraUser }) {
   const [goals, setGoals] = useState<GoalType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchGoals = async () => {
       try {
-        const res = await axios.get(`${API_URL}/api/analytics/goals/${currentUser.uid}`);
+        const session = await getSession();
+        if (!session?.access_token) return;
+        const res = await axios.get(`${API_URL}/api/analytics/goals/${currentUser.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         setGoals(res.data);
       } catch (error) {
         console.error("Failed to fetch goals", error);
@@ -26,7 +28,7 @@ export default function GoalTracker({ currentUser }: { currentUser: User }) {
       }
     };
     fetchGoals();
-  }, []);
+  }, [currentUser.id]);
 
   if (isLoading) {
     return (

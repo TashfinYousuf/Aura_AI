@@ -52,11 +52,8 @@ class Settings(BaseSettings):
     # Security & Storage
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./aura.db")
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
-    SUPABASE_SERVICE_ROLE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
     
-    # Firebase Auth
-    FIREBASE_PROJECT_ID: str = os.getenv("FIREBASE_PROJECT_ID", "aura-companion-os")
-    FIREBASE_CREDENTIALS_PATH: str = os.getenv("FIREBASE_CREDENTIALS_PATH", "")
 
     # API Keys
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
