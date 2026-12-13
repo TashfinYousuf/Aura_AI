@@ -100,9 +100,9 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
       : "text-emerald-400";
 
   return (
-    <header className="flex flex-col md:flex-row justify-between items-center px-3 py-2.5 sm:px-4 sm:py-3 border-b border-gray-800 bg-gray-900/80 backdrop-blur-md sticky top-0 z-30 gap-2.5 md:gap-0 shadow-md">
+    <header className="relative z-40 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-2 py-2 sm:px-4 sm:py-3 md:flex md:flex-row md:justify-between md:gap-0 border-b border-gray-800 bg-gray-900/95 backdrop-blur-md shadow-md shrink-0">
       {/* Left: Brand Identity, Avatar, Presence */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3 shrink-0">
         <div className="relative shrink-0">
           <img
             src={`${process.env.NEXT_PUBLIC_API_URL || "https://ai-companion-51oh.onrender.com"}/api/aura/avatar`}
@@ -130,12 +130,12 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
       </div>
 
       {/* Center: Center-Aligned Mode Switcher & Relationship Progression */}
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+      <div className="col-span-2 flex w-full min-w-0 flex-wrap items-center justify-center gap-2 sm:gap-3 md:col-span-1 md:w-auto md:order-none">
         {/* Mode Switcher Pill: Normal vs Intimate vs Creator */}
-        <div className="flex items-center bg-gray-800/80 p-0.5 rounded-full border border-gray-700/60 text-xs shadow-inner">
+        <div className="flex max-w-full items-center bg-gray-800/80 p-0.5 rounded-full border border-gray-700/60 text-[10px] sm:text-xs shadow-inner">
           <button
             onClick={() => setPresentationMode("private")}
-            className={`px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium ${
+            className={`px-2 sm:px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium whitespace-nowrap ${
               presentationMode === "private"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-gray-400 hover:text-gray-200"
@@ -147,7 +147,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
           </button>
           <button
             onClick={() => setPresentationMode("adult")}
-            className={`px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium ${
+            className={`px-2 sm:px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium whitespace-nowrap ${
               presentationMode === "adult"
                 ? "bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-sm shadow-pink-900/50"
                 : "text-gray-400 hover:text-pink-300"
@@ -159,7 +159,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
           </button>
           <button
             onClick={() => setPresentationMode("public")}
-            className={`px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium ${
+            className={`px-2 sm:px-2.5 py-1 rounded-full transition-all flex items-center gap-1 font-medium whitespace-nowrap ${
               presentationMode === "public"
                 ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-sm"
                 : "text-gray-400 hover:text-gray-200"
@@ -172,7 +172,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
         </div>
 
         {/* Level & Progress */}
-        <div className="flex items-center gap-2">
+        <div className="hidden sm:flex items-center gap-2">
           <span className="text-[11px] px-2 py-0.5 bg-indigo-500/20 text-indigo-300 rounded-md border border-indigo-500/30 whitespace-nowrap font-medium">
             Lv. {relationship.level} • {relationship.title}
           </span>
@@ -186,11 +186,11 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
       </div>
 
       {/* Right: Analytics & 3-Dots Profile Menu (Outer Gallery & Normal removed per user instruction) */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center justify-self-end gap-1.5 shrink-0">
         {/* Outer Analytics Toggle Button */}
         <button
           onClick={() => setShowDashboard(!showDashboard)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 whitespace-nowrap border ${
+          className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 whitespace-nowrap border ${
             showDashboard
               ? "bg-indigo-600 text-white border-indigo-500 shadow-sm"
               : "bg-gray-800/80 text-gray-300 border-gray-700 hover:text-white hover:bg-gray-750"
@@ -216,7 +216,7 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 bg-gray-900/95 border border-gray-700/80 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-[min(16rem,calc(100vw-1rem))] max-h-[min(70dvh,32rem)] overflow-y-auto overscroll-contain bg-gray-900 border border-gray-700/80 rounded-2xl p-2 shadow-2xl backdrop-blur-xl z-[60] animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3 py-2 border-b border-gray-800/80 mb-1">
                 <span className="text-xs font-semibold text-gray-200">Chat Settings</span>
                 <p className="text-[10px] text-gray-400 mt-0.5">Customize conversation & media</p>
