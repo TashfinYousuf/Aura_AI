@@ -115,18 +115,15 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
 
   // Scroll only when the user is already near the bottom or a new outgoing
   // message is appended. History hydration must not pull the viewport around.
-  const historyHydratedRef = useRef(false);
   const previousMessageCountRef = useRef(0);
   useEffect(() => {
     if (messages.length === 0) return;
     const previousCount = previousMessageCountRef.current;
     previousMessageCountRef.current = messages.length;
 
-    if (!historyHydratedRef.current) {
-      historyHydratedRef.current = true;
-      requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ block: "end" }));
-      return;
-    }
+    // The initial history fetch explicitly scrolls after its DOM commit. Avoid
+    // running an early empty-state scroll that can race with that hydration.
+    if (previousCount === 0 && messages.length > 1) return;
 
     const container = messagesEndRef.current?.parentElement;
     if (!container || isSearching) return;
