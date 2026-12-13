@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from app.database.session import SessionLocal, engine, Base
 from app.database.models import SemanticMemory
 from app.routers import analytics, chat, voice
-from app.core.security import get_current_user_id
+from app.core.security import get_current_user_id, get_primary_data_user_id, get_data_user_ids
 from app.services.proactive_worker import start_proactive_background_loop
 from run_telegram import run_bot_polling
 
@@ -127,7 +127,7 @@ def save_chat_message(msg: SaveMessage, current_user_id: str = Depends(get_curre
             "imageUrl": msg.image_url,
             "timestamp": datetime.now(timezone.utc).strftime("%I:%M %p")
         }
-        db.add(SemanticMemory(user_id=msg.user_id, content=json.dumps(payload), memory_type="conversation"))
+        db.add(SemanticMemory(user_id=get_primary_data_user_id(current_user_id), content=json.dumps(payload), memory_type="conversation"))
         db.commit()
     return {"status": "saved"}
 
@@ -138,7 +138,7 @@ def get_permanent_history(user_id: str, current_user_id: str = Depends(get_curre
         raise HTTPException(status_code=403, detail="User scope mismatch.")
     with SessionLocal() as db:
         memories = db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).order_by(SemanticMemory.created_at.asc()).all()
 
