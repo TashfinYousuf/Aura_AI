@@ -38,7 +38,7 @@ from app.services.episodic_service import get_contextual_episodic_callback, extr
 from app.database.vector_db import save_to_memory, search_memory
 from app.routers.voice import manager
 from app.core.config import settings
-from app.core.security import get_current_user_id
+from app.core.security import get_current_user_id, get_data_user_ids
 
 
 router = APIRouter(prefix="/api/chat", tags=["Chat Engine"])
@@ -302,7 +302,7 @@ async def get_chat_history(user_id: str, current_user_id: str = Depends(get_curr
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         memories = db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).order_by(SemanticMemory.created_at.desc()).limit(100).all()
         
@@ -356,7 +356,7 @@ async def get_media_gallery(user_id: str, current_user_id: str = Depends(get_cur
     try:
         # 1. Fetch all conversation memories for user without restrictive limit
         memories = db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).order_by(SemanticMemory.created_at.desc()).all()
 
@@ -434,7 +434,7 @@ async def clear_chat_history(user_id: str, current_user_id: str = Depends(get_cu
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).delete()
         db.commit()
@@ -448,7 +448,7 @@ async def delete_single_message(user_id: str, message_id: str, current_user_id: 
     if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
         mems = db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).all()
         for m in mems:
