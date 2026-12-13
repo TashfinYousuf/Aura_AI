@@ -157,6 +157,14 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
           content: typeof item.content === "string" ? item.content : "",
         })).filter((item: Message) => item.content || item.imageUrl || item.videoUrl || item.audioBase64);
         setMessages(normalized.length ? normalized : []);
+        // Once the complete chronological history has committed to the DOM,
+        // anchor the viewport at the newest message (Messenger/WhatsApp behavior).
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({
+            behavior: "auto",
+            block: "end"
+          }));
+        });
       }
     } catch (err) {
       console.warn("Could not load chat history:", err);
@@ -974,8 +982,8 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
         });
 
         return (
-          <div className="absolute inset-0 bg-gray-950/95 z-40 flex flex-col p-6 animate-in fade-in slide-in-from-bottom-10">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+          <div className="absolute inset-0 min-h-0 bg-gray-950/95 z-40 flex flex-col p-3 sm:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in fade-in slide-in-from-bottom-10">
+            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mb-4 sm:mb-6 shrink-0">
               <div>
                 <h2 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-indigo-400">
                   Media & Memory Vault
@@ -1027,7 +1035,7 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
                 <p className="text-xs text-gray-600">Ask Aura for a selfie or send a voice note to start building your gallery!</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-20">
+              <div className="min-h-0 flex-1 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 overflow-y-auto overscroll-contain pb-6">
                 {filtered.map((media, i) => (
                   <div key={media.id || i} className="bg-gray-900/90 border border-gray-800/80 hover:border-pink-500/30 transition-all rounded-xl p-3 flex flex-col gap-2 shadow-lg group">
                     {media.imageUrl && (
