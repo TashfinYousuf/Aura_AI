@@ -179,7 +179,7 @@ def clear_chat_history(user_id: str, current_user_id: str = Depends(get_current_
         raise HTTPException(status_code=403, detail="User scope mismatch.")
     with SessionLocal() as db:
         db.query(SemanticMemory).filter(
-            SemanticMemory.user_id == user_id,
+            SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
         ).delete()
         db.commit()
