@@ -24,17 +24,41 @@ export default function Page() {
       try {
         const params = new URLSearchParams(window.location.search);
         const code = params.get("code");
+        const oauthError = params.get("error") || params.get("error_code");
+        let session: AuraSession | null = null;
+
+        // Exchange a fresh PKCE code once. If Supabase already established the
+        // session and only a stale OAuth error query remains, preserve that
+        // authenticated session and clean the callback URL.
         if (code) {
-          await exchangeCodeForSession(code);
-          const clean = new URL(window.location.href);
-          clean.searchParams.delete("code");
-          window.history.replaceState({}, "", clean.pathname + clean.search);
+          try {
+            await exchangeCodeForSession(code);
+          } catch (exchangeError) {
+            session = await getSession();
+            if (!session) throw exchangeError;
+          }
         }
+
+        session = await getSession();
+        if (oauthError && session) {
+          const clean = new URL(window.location.href);
+          ["error", "error_code", "error_description", "code", "state"].forEach((key) => clean.searchParams.delete(key));
+          window.history.replaceState({}, "", clean.pathname + (clean.searchParams.toString() ? `?${clean.searchParams.toString()}` : ""));
+        } else if (code && session) {
+          const clean = new URL(window.location.href);
+          ["code", "state"].forEach((key) => clean.searchParams.delete(key));
+          window.history.replaceState({}, "", clean.pathname + (clean.searchParams.toString() ? `?${clean.searchParams.toString()}` : ""));
+        } else if (oauthError && !session) {
+          const description = params.get("error_description");
+          if (alive) setError(description ? decodeURIComponent(description.replace(/\+/g, " ")) : "Google sign-in expired. Please try again.");
+        }
+
         if (params.get("recovery") === "1") setIsRecoveryMode(true);
-        const session = await getSession();
         if (alive) setUser(session?.user || null);
       } catch (err) {
-        if (alive) setError(err instanceof Error ? err.message : "Authentication callback failed.");
+        const existing = await getSession().catch(() => null);
+        if (alive && existing) setUser(existing.user);
+        else if (alive) setError(err instanceof Error ? err.message : "Authentication callback failed.");
       } finally { if (alive) setLoadingAuth(false); }
     };
     initialize();
