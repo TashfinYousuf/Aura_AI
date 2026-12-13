@@ -79,6 +79,7 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const ws = useRef<WebSocket | null>(null);
+  const pendingWsMessages = useRef<string[]>([]);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const activeMediaStream = useRef<MediaStream | null>(null);
@@ -187,6 +188,12 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
       const socket = new WebSocket(`${WS_BASE}/api/voice/ws/live-chat/${currentUser.id}`, ["bearer", session.access_token]);
       ws.current = socket;
 
+      socket.onopen = () => {
+        if (ws.current !== socket) return;
+        const queued = pendingWsMessages.current.splice(0);
+        queued.forEach((message) => socket.send(message));
+      };
+
       socket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
@@ -253,6 +260,12 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
           } else if (data.type === "message_complete") {
             setStreamingText("");
             setIsLoading(false);
+          } else if (data.type === "error") {
+            setStreamingText("");
+            setActionStatus(null);
+            setIsLoading(false);
+            showToast(data.message || "Aura could not process that message. Please try again.");
+            console.error("Aura WebSocket server error:", data.code || data.message);
           }
         } catch (err) {
           console.error("WS Parse error:", err);
@@ -265,7 +278,11 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
       };
 
       socket.onclose = () => {
-        reconnectTimeoutRef.current = setTimeout(connectWS, 3000);
+        if (ws.current === socket) ws.current = null;
+        setIsLoading(false);
+        if (ws.current === null) {
+          reconnectTimeoutRef.current = setTimeout(connectWS, 2500);
+        }
       };
     };
 
@@ -327,19 +344,23 @@ export default function ChatApp({ currentUser }: { currentUser: AuraUser }) {
     setReplyingToMsg(null);
     setIsLoading(true);
 
-    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
-      ws.current.send(JSON.stringify({
-        type: "text",
-        content: userText,
-        image_base64: base64Image,
-        incognito: isIncognito,
-        presentation_mode: presentationMode,
-        reply_to: replyingSnapshot?.id,
-        reply_preview: replyingSnapshot?.preview
-      }));
+    const outbound = JSON.stringify({
+      type: "text",
+      content: userText,
+      image_base64: base64Image,
+      incognito: isIncognito,
+      presentation_mode: presentationMode,
+      reply_to: replyingSnapshot?.id,
+      reply_preview: replyingSnapshot?.preview
+    });
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      ws.current.send(outbound);
+    } else if (ws.current?.readyState === WebSocket.CONNECTING) {
+      pendingWsMessages.current.push(outbound);
     } else {
-      console.warn("WebSocket is offline.");
+      pendingWsMessages.current.push(outbound);
       setIsLoading(false);
+      showToast("Reconnecting to Aura… your message is queued.");
     }
   };
 
