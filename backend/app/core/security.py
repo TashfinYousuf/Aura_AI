@@ -9,6 +9,21 @@ from app.core.config import settings
 
 security_scheme = HTTPBearer(auto_error=False)
 
+# Account-scoped compatibility link from the verified Supabase Google account
+# to its pre-migration Firebase UID. Existing legacy rows remain untouched.
+LEGACY_USER_ID_MAP = {
+    "795527b4-ffd5-448a-a02f-acadbdab9618": "GtRgmHp0ItMB8cWOv85ApTB3",
+}
+
+
+def get_primary_data_user_id(auth_user_id: str) -> str:
+    return LEGACY_USER_ID_MAP.get(auth_user_id, auth_user_id)
+
+
+def get_data_user_ids(auth_user_id: str) -> list[str]:
+    return list(dict.fromkeys([auth_user_id, get_primary_data_user_id(auth_user_id)]))
+
+
 
 def _verify_supabase_access_token(token: str) -> str:
     if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
