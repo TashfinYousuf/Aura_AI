@@ -48,7 +48,7 @@ class ConnectionManager:
                 print(f"⚠️ [MANAGER SEND ERROR]: {e}")
 
 from typing import Optional
-from app.core.security import verify_ws_token
+from app.core.security import verify_ws_token, get_primary_data_user_id
 
 manager = ConnectionManager()
 
@@ -62,6 +62,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str, token: Optional
         await websocket.close(code=1008)
         return
 
+    # Auth remains bound to the Supabase UID; legacy data remains under the
+    # verified Firebase UID until a dedicated migration is completed.
+    user_id = get_primary_data_user_id(user_id)
     await manager.connect(websocket, user_id, subprotocol="bearer" if "bearer" in offered_protocols else None)
     groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
