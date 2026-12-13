@@ -114,12 +114,17 @@ export async function signInWithPassword(email: string, password: string) {
 }
 
 export async function signUpWithPassword(email: string, password: string) {
-  const payload = await authRequest("signup", {
+  const { verifier, challenge } = await createPkceChallenge();
+  sessionStorage.setItem(VERIFIER_KEY, verifier);
+  const payload = await authRequest(`signup?code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=s256`, {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
   const session = normalizeSession(payload);
-  if (session) saveSession(session);
+  if (session) {
+    sessionStorage.removeItem(VERIFIER_KEY);
+    saveSession(session);
+  }
   return { session, user: payload.user, needsEmailConfirmation: !session };
 }
 
@@ -129,12 +134,16 @@ function base64Url(bytes: Uint8Array) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export async function signInWithOAuth(provider: "google" | "facebook") {
-  const { url, key } = config();
+async function createPkceChallenge() {
   const random = crypto.getRandomValues(new Uint8Array(64));
   const verifier = base64Url(random);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  const challenge = base64Url(new Uint8Array(digest));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+export async function signInWithOAuth(provider: "google" | "facebook") {
+  const { url, key } = config();
+  const { verifier, challenge } = await createPkceChallenge();
   sessionStorage.setItem(VERIFIER_KEY, verifier);
   const redirectTo = `${window.location.origin}/`;
   const authorize = new URL(`${url}/auth/v1/authorize`);
@@ -163,7 +172,9 @@ export async function exchangeCodeForSession(code: string) {
 
 export async function resetPasswordForEmail(email: string) {
   const redirectTo = `${window.location.origin}/?recovery=1`;
-  return authRequest(`recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+  const { verifier, challenge } = await createPkceChallenge();
+  sessionStorage.setItem(VERIFIER_KEY, verifier);
+  return authRequest(`recover?redirect_to=${encodeURIComponent(redirectTo)}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=s256`, {
     method: "POST",
     body: JSON.stringify({ email }),
   });
