@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -61,6 +61,7 @@ app = FastAPI(title="Aura Companion OS", version="3.0", lifespan=lifespan)
 origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://aura-vc.vercel.app",
     os.getenv("FRONTEND_PRODUCTION_URL", "https://aura-companion.vercel.app")
 ]
 
