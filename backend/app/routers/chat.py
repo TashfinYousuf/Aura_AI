@@ -299,51 +299,88 @@ class HistoryResponse(BaseModel):
 
 @router.get("/history/{user_id}")
 async def get_chat_history(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    if user_id != current_user_id: raise HTTPException(status_code=403, detail="User scope mismatch.")
+    if user_id != current_user_id:
+        raise HTTPException(status_code=403, detail="User scope mismatch.")
     try:
+        # Database order is the canonical conversation order. Do not reverse it:
+        # the client renders messages top-to-bottom (oldest -> newest).
         memories = db.query(SemanticMemory).filter(
             SemanticMemory.user_id.in_(get_data_user_ids(user_id)),
             SemanticMemory.memory_type == "conversation"
-        ).order_by(SemanticMemory.created_at.asc()).all()
-        
+        ).order_by(SemanticMemory.created_at.asc(), SemanticMemory.id.asc()).all()
+
         history = []
-        for mem in reversed(memories):
-            if not mem or not mem.content: 
+        for mem in memories:
+            if not mem or not mem.content:
                 continue
+
             content_str = str(mem.content)
+            created_at = mem.created_at.isoformat() if mem.created_at else None
             try:
                 msg_data = json.loads(content_str)
-                history.append({
-                    "id": msg_data.get("id", str(mem.id)),
-                    "role": msg_data.get("role", "ai"),
-                    "content": msg_data.get("content", ""),
-                    "audioBase64": msg_data.get("audio_base64") or msg_data.get("audioBase64"),
-                    "isVoiceNote": bool(msg_data.get("is_voice_note") or msg_data.get("isVoiceNote")),
+                if not isinstance(msg_data, dict):
+                    continue
+
+                role = msg_data.get("role") or ("ai" if msg_data.get("type") == "reply" else "user")
+                role = "ai" if role in ("assistant", "bot", "aura") else role
+                is_voice_note = bool(msg_data.get("is_voice_note") or msg_data.get("isVoiceNote"))
+
+                item = {
+                    "id": str(msg_data.get("id") or mem.id),
+                    "role": role if role in ("user", "ai") else "ai",
+                    "content": msg_data.get("content") or "",
+                    # Synthesized TTS blobs on ordinary text replies made the
+                    # legacy response ~18 MB. Keep audio only for actual voice notes.
+                    "audioBase64": (msg_data.get("audio_base64") or msg_data.get("audioBase64")) if is_voice_note else None,
+                    "userAudioUrl": msg_data.get("user_audio_url") or msg_data.get("userAudioUrl"),
+                    "isVoiceNote": is_voice_note,
                     "imageUrl": msg_data.get("image_url") or msg_data.get("imageUrl"),
                     "videoUrl": msg_data.get("video_url") or msg_data.get("videoUrl"),
                     "reaction": msg_data.get("reaction"),
                     "replyTo": msg_data.get("replyTo") or msg_data.get("reply_to"),
                     "replyPreview": msg_data.get("replyPreview") or msg_data.get("reply_preview"),
-                    "timestamp": msg_data.get("timestamp")
-                })
-            except json.JSONDecodeError:
+                    "timestamp": msg_data.get("timestamp") or created_at,
+                }
+                # Do not render empty records created by partial/failed writes.
+                if item["content"] or item["imageUrl"] or item["videoUrl"] or item["audioBase64"]:
+                    history.append(item)
+
+            except (json.JSONDecodeError, TypeError):
+                # Compatibility for pre-JSON memory rows that stored both sides
+                # of a turn in one "User: ... | AI: ..." string.
                 image_url = None
-                img_match = re.search(r'\[IMAGE=(https?://[^\]]+)\]', content_str)
+                img_match = re.search(r'\\[IMAGE=(https?://[^\\]]+)\\]', content_str)
                 if img_match:
                     image_url = img_match.group(1).strip()
                     content_str = content_str.replace(img_match.group(0), "").strip()
 
-                if content_str.startswith("User:"):
-                    history.append({"id": str(mem.id), "role": "user", "content": content_str.replace("User:", "").strip()})
+                pair_match = re.match(r"^User:\\s*(.*?)\\s*\\|\\s*AI:\\s*(.*)$", content_str, re.DOTALL)
+                if pair_match:
+                    history.append({
+                        "id": f"{mem.id}-user", "role": "user",
+                        "content": pair_match.group(1).strip(), "timestamp": created_at
+                    })
+                    history.append({
+                        "id": f"{mem.id}-ai", "role": "ai",
+                        "content": pair_match.group(2).strip(), "imageUrl": image_url,
+                        "timestamp": created_at
+                    })
+                elif content_str.startswith("User:"):
+                    history.append({
+                        "id": str(mem.id), "role": "user",
+                        "content": content_str[len("User:"):].strip(), "timestamp": created_at
+                    })
                 elif content_str.startswith("AI:"):
-                    msg_obj = {"id": str(mem.id), "role": "ai", "content": content_str.replace("AI:", "").strip()}
-                    if image_url:
-                        msg_obj["imageUrl"] = image_url
-                    history.append(msg_obj)
+                    history.append({
+                        "id": str(mem.id), "role": "ai",
+                        "content": content_str[len("AI:"):].strip(),
+                        "imageUrl": image_url, "timestamp": created_at
+                    })
 
-        return {"status": "success", "history": history}
+        return {"status": "success", "history": history, "count": len(history)}
     except Exception as e:
-        return {"status": "error", "detail": str(e)}
+        print(f"[CHAT HISTORY ERROR] user={current_user_id}: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=500, detail="Unable to load conversation history.")
 
 @router.get("/media/{user_id}")
 async def get_media_gallery(user_id: str, current_user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
