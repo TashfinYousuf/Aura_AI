@@ -100,7 +100,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   };
 
   return (
-    <main className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-5 scroll-smooth pb-32 max-w-4xl mx-auto w-full">
+    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-4 sm:space-y-5 scroll-smooth pb-6 sm:pb-8 max-w-4xl mx-auto w-full">
       {messages.map((msg, idx) => {
         const isUser = msg.role === "user";
         const isPinned = msg.id === pinnedMessageId || !!msg.isPinned;
